@@ -16,5 +16,8 @@ struct SeitonApp: App {
             ContentView(model: model)
         }
         .defaultSize(width: 860, height: 540)
+        Settings {
+            DictionarySettingsView(model: model)
+        }
     }
 }
