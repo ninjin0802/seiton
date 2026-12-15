@@ -29,7 +29,11 @@ private struct Env {
         let e = try Env(Self.four)
         await e.model.startScan()
         #expect(e.model.phase == .review)
-        #expect(e.model.moves.map(\.genre).sorted { $0.folderName < $1.folderName }.count == 4)
+        func genre(_ n: String) -> Genre? { e.model.moves.first { $0.source.lastPathComponent == n }?.genre }
+        #expect(genre("報告書_12月.docx") == .topic("報告書"))
+        #expect(genre("Seiton企画_v2.pdf") == .group("Seiton企画"))
+        #expect(genre("Seiton企画_final.md") == .group("Seiton企画"))
+        #expect(genre("a.png") == .image)
         #expect(e.model.genresInReview == [.topic("報告書"), .group("Seiton企画"), .image])
         #expect(e.model.count(of: .group("Seiton企画")) == 2)
     }
@@ -77,5 +81,42 @@ private struct Env {
         #expect(e.model.phase == .idle)
         #expect(e.model.moves.isEmpty)
         for n in Self.four { #expect(e.exists(n)) }
+    }
+
+    @Test func doubleConfirmMovesOnce() async throws {
+        let e = try Env(Self.four)
+        await e.model.startScan()
+        async let a: Void = e.model.confirmMove()
+        async let b: Void = e.model.confirmMove()
+        _ = await (a, b)
+        #expect(e.model.phase == .finished(moved: 4, folders: 3, failures: 0))
+        let log = try MoveLogStore(directory: e.support).load()
+        #expect(log?.records.count == 4)
+        #expect(e.model.canUndo)
+    }
+
+    @Test func confirmWithNothingIncludedKeepsPreviousUndo() async throws {
+        let e = try Env(Self.four)
+        await e.model.startScan()
+        await e.model.confirmMove()
+        try Data("x".utf8).write(to: e.desktop.appendingPathComponent("b.png"))
+        await e.model.startScan()
+        for i in e.model.moves.indices { e.model.moves[i].isIncluded = false }
+        await e.model.confirmMove()
+        #expect(e.model.phase == .review)
+        #expect(try MoveLogStore(directory: e.support).load()?.records.count == 4)
+    }
+
+    @Test func undoIgnoredWhileMoving() async throws {
+        let e = try Env(Self.four)
+        await e.model.startScan()
+        await e.model.confirmMove()
+        await e.model.startScan() // nothing left on desktop except folders -> idle
+        try Data("x".utf8).write(to: e.desktop.appendingPathComponent("b.png"))
+        await e.model.startScan()
+        async let m: Void = e.model.confirmMove()
+        async let u: Void = e.model.undoLast()
+        _ = await (m, u)
+        #expect(try MoveLogStore(directory: e.support).load()?.records.count == 1)
     }
 }

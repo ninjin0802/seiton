@@ -80,7 +80,12 @@ public final class AppModel {
         dictionary = dictionaryStore.load()
     }
 
+    private var isBusy: Bool {
+        switch phase { case .scanning, .moving: true; default: false }
+    }
+
     public func startScan() async {
+        guard !isBusy else { return }
         dictionary = dictionaryStore.load()
         let urls = (try? DesktopScanner().candidates(in: desktop)) ?? []
         fileCount = urls.count
@@ -115,8 +120,9 @@ public final class AppModel {
     }
 
     public func confirmMove() async {
+        guard phase == .review, includedCount > 0 else { return }
         let plan = moves, desktop = desktop, store = logStore
-        phase = .moving(done: 0, total: plan.filter(\.isIncluded).count)
+        phase = .moving(done: 0, total: includedCount)
         let outcome = await Task.detached {
             Mover().execute(plan, into: desktop, store: store) { done, total in
                 Task { @MainActor in self.progressMoving(done, total) }
@@ -131,7 +137,9 @@ public final class AppModel {
     }
 
     public func undoLast() async {
+        guard !isBusy else { return }
         guard let log = try? logStore.load() else { refreshUndoState(); return }
+        phase = .moving(done: 0, total: log.records.count)
         let outcome = await Task.detached {
             Mover().undo(log) { _, _ in }
         }.value
