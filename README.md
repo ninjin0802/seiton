@@ -9,6 +9,7 @@
 AI が作ったファイルも、置きっぱなしのスクショも、名前と中身から行き先を決めて自動でフォルダ分けする macOS アプリ。
 
 ![macOS 14+](https://img.shields.io/badge/macOS-14%2B-000000?logo=apple&logoColor=white)
+![Apple Silicon](https://img.shields.io/badge/Apple%20Silicon-%E5%B0%82%E7%94%A8-555555?logo=apple&logoColor=white)
 ![Swift 6](https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white)
 ![SwiftUI](https://img.shields.io/badge/UI-SwiftUI-0A84FF)
 ![No AI](https://img.shields.io/badge/AI-%E4%BD%BF%E3%82%8F%E3%81%AA%E3%81%84-34C759)
@@ -79,6 +80,9 @@ AI が作ったファイルも、置きっぱなしのスクショも、名前�
 </table>
 
 ## 🚀 インストール
+
+> [!WARNING]
+> **Apple シリコン（M1 以降）の Mac 専用です。** Intel Mac では起動しません。動作環境は macOS 14 以降です。
 
 1. [**Releases**](https://github.com/ninjin0802/seiton/releases/latest) から `Seiton-x.y.z.dmg` をダウンロード
 2. 開いた画面で **Seiton を Applications フォルダへドラッグ**
