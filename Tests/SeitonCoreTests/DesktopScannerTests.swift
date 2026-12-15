@@ -36,4 +36,12 @@ import Testing
         #expect(Genre.topic("報告書").folderName == "報告書")
         #expect(Genre.screenshot.folderName == "スクショ")
     }
+
+    @Test func skipsSymlinks() throws {
+        let d = try makeDir(files: ["ok.txt"]), target = try makeDir(files: ["t.txt"], dirs: ["folder"])
+        let fm = FileManager.default
+        try fm.createSymbolicLink(at: d.appendingPathComponent("linkdir"), withDestinationURL: target.appendingPathComponent("folder"))
+        try fm.createSymbolicLink(at: d.appendingPathComponent("linkfile.txt"), withDestinationURL: target.appendingPathComponent("t.txt"))
+        #expect(try names(d) == ["ok.txt"])
+    }
 }

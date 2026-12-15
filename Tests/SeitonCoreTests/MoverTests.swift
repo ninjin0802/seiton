@@ -190,4 +190,15 @@ import Testing
         let out = Mover().execute([PlannedMove(source: a, genre: .image)], into: d, store: store) { _, _ in }
         #expect(try store.load()?.records == out.log.records) // ISO-8601 drops sub-second date precision
     }
+
+    @Test func genreNamedSymlinkIsNotFollowed() throws {
+        let d = try makeDesktop(), outside = try makeDesktop()
+        let fm = FileManager.default
+        try fm.createSymbolicLink(at: d.appendingPathComponent("書類"), withDestinationURL: outside)
+        let a = try touch("a.pdf", in: d)
+        _ = Mover().execute([PlannedMove(source: a, genre: .document)], into: d) { _, _ in }
+        #expect(try fm.contentsOfDirectory(atPath: outside.path).isEmpty)
+        #expect(exists(d.appendingPathComponent("書類 2/a.pdf")))
+        #expect(try fm.destinationOfSymbolicLink(atPath: d.appendingPathComponent("書類").path) == outside.path)
+    }
 }

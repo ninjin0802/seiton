@@ -15,7 +15,7 @@ struct FinishedView: View {
                 DisclosureGroup {
                     VStack(alignment: .leading, spacing: 4) {
                         ForEach(model.lastFailures, id: \.self) { f in
-                            Text("\(f.url.lastPathComponent) — \(f.reason)")
+                            Text("\(f.url.lastPathComponent)（\((f.url.deletingLastPathComponent().path as NSString).abbreviatingWithTildeInPath)）— \(f.reason)")
                                 .font(.callout).foregroundStyle(.secondary)
                                 .lineLimit(1).truncationMode(.middle)
                         }

@@ -40,7 +40,7 @@ public final class AppModel {
 
     private func refreshUndoState() {
         do {
-            canUndo = try logStore.load() != nil
+            canUndo = try (logStore.load()?.records.isEmpty == false)
             undoLogError = nil
         } catch {
             canUndo = false
@@ -129,12 +129,17 @@ public final class AppModel {
     public func confirmMove() async {
         guard phase == .review, includedCount > 0 else { return }
         let plan = moves, desktop = desktop, store = logStore
+        let previous = try? logStore.load()
         phase = .moving(done: 0, total: includedCount)
         let outcome = await Task.detached {
             Mover().execute(plan, into: desktop, store: store) { done, total in
                 Task { @MainActor in self.progressMoving(done, total) }
             }
         }.value
+        // Nothing moved: Mover's empty log must not replace the previous run's undo.
+        if outcome.log.records.isEmpty {
+            if let previous { try? logStore.save(previous) } else { logStore.clear() }
+        }
         let folders = Set(outcome.log.records.map { $0.to.deletingLastPathComponent() }).count
         lastFailures = outcome.failures
         moves = []
@@ -150,7 +155,15 @@ public final class AppModel {
         let outcome = await Task.detached {
             Mover().undo(log) { _, _ in }
         }.value
-        logStore.clear()
+        // Keep records that weren't restored so those files can still be found / undone later.
+        let skipped = Set(outcome.skipped.map(\.url))
+        let left = log.records.filter { skipped.contains($0.to) }
+        if left.isEmpty {
+            logStore.clear()
+        } else {
+            let folders = log.createdFolders.filter { FileManager.default.fileExists(atPath: $0.path) }
+            try? logStore.save(MoveLog(records: left, createdFolders: folders, date: log.date))
+        }
         lastFailures = outcome.skipped
         phase = .undone(restored: outcome.restored, skipped: outcome.skipped.count)
         refreshUndoState()

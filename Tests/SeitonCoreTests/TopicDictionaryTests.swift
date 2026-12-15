@@ -93,4 +93,10 @@ import Testing
         #expect(d.topics.map(\.name) == ["X"])
         #expect(d.topics[0].words == ["foo", "bar"])
     }
+
+    @Test func normalizeKeepsKatakanaFullWidth() {
+        #expect(NameNormalizer.normalize("Seitonプロジェクト") == "Seitonプロジェクト")
+        #expect(NameNormalizer.normalize("ＲＥＰＯＲＴ") == "REPORT")
+        #expect(NameNormalizer.normalize("a\u{3000}b") == "a b")
+    }
 }

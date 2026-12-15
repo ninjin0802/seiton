@@ -98,8 +98,8 @@ public struct Mover: @unchecked Sendable {
                     folder = known
                 } else {
                     let existing = desktop.appendingPathComponent(name)
-                    var isDir: ObjCBool = false
-                    if fm.fileExists(atPath: existing.path, isDirectory: &isDir), isDir.boolValue {
+                    // lstat semantics: a symlink named like the genre is not the genre folder.
+                    if (try? fm.attributesOfItem(atPath: existing.path)[.type] as? FileAttributeType) == .typeDirectory {
                         folder = existing
                     } else {
                         folder = uniqueDestination(for: name, in: desktop)

@@ -130,4 +130,37 @@ private struct Env {
         _ = await (m, u)
         #expect(try MoveLogStore(directory: e.support).load()?.records.count == 1)
     }
+
+    @Test func partialUndoKeepsUnrestoredRecords() async throws {
+        let e = try Env(["a.png", "b.zip"])
+        await e.model.startScan()
+        await e.model.confirmMove()
+        try FileManager.default.removeItem(at: e.desktop.appendingPathComponent("画像/a.png"))
+        await e.model.undoLast()
+        #expect(e.model.phase == .undone(restored: 1, skipped: 1))
+        #expect(e.model.canUndo)
+        let log = try MoveLogStore(directory: e.support).load()
+        #expect(log?.records.map(\.from.lastPathComponent) == ["a.png"])
+    }
+
+    @Test func allFailedConfirmKeepsPreviousUndo() async throws {
+        let e = try Env(["a.png"])
+        await e.model.startScan()
+        await e.model.confirmMove()
+        try Data("x".utf8).write(to: e.desktop.appendingPathComponent("b.png"))
+        await e.model.startScan()
+        try FileManager.default.removeItem(at: e.desktop.appendingPathComponent("b.png"))
+        await e.model.confirmMove()
+        #expect(e.model.phase == .finished(moved: 0, folders: 0, failures: 1))
+        #expect(e.model.canUndo)
+        #expect(try MoveLogStore(directory: e.support).load()?.records.map(\.from.lastPathComponent) == ["a.png"])
+    }
+
+    @Test func emptyLogDoesNotEnableUndo() throws {
+        let support = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try MoveLogStore(directory: support).save(MoveLog(records: [], createdFolders: [], date: Date()))
+        let m = AppModel(desktop: support, extractor: FakeExtractor(), dictionaryStore: DictionaryStore(directory: support),
+                         logStore: MoveLogStore(directory: support))
+        #expect(!m.canUndo)
+    }
 }

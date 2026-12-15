@@ -2,8 +2,8 @@ import Foundation
 
 public enum NameGrouper {
     private static let seps = #"_\-. 【】\[\]()"#
-    // Latin tokens must stand alone between separators; Japanese tokens may match as substrings.
-    private static let tokens = "(?<![^\(seps)])(?:v\\d+|final|copy|draft)(?![^\(seps)])|最終版?|確定|コピー|修正版?"
+    // Status tokens must stand alone between separators (確定申告 keeps its 確定).
+    private static let tokens = "(?<![^\(seps)])(?:v\\d+|final|copy|draft|最終版?|確定|コピー|修正版?)(?![^\(seps)])"
     private static let rules: [NSRegularExpression] = [
         #"\d{4}[-_.]?\d{1,2}[-_.]?\d{1,2}"#,
         #"\d{4}年\d{1,2}月(\d{1,2}日)?"#,
