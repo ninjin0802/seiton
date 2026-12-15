@@ -78,4 +78,19 @@ import Testing
         try "{not json".write(to: dir.appendingPathComponent("dictionary.json"), atomically: true, encoding: .utf8)
         #expect(DictionaryStore(directory: dir).load() == .defaults)
     }
+
+    @Test func loadSanitizesHandEditedFile() throws {
+        let dir = tmp()
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let json = """
+        {"topics":[
+          {"id":"00000000-0000-0000-0000-000000000001","name":"X","words":["foo"," ","FOO","bar"]},
+          {"id":"00000000-0000-0000-0000-000000000002","name":" ","words":["a"]}
+        ]}
+        """
+        try json.write(to: dir.appendingPathComponent("dictionary.json"), atomically: true, encoding: .utf8)
+        let d = DictionaryStore(directory: dir).load()
+        #expect(d.topics.map(\.name) == ["X"])
+        #expect(d.topics[0].words == ["foo", "bar"])
+    }
 }

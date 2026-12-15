@@ -13,7 +13,7 @@ public struct DictionaryStore: Sendable {
     public func load() -> TopicDictionary {
         guard let data = try? Data(contentsOf: file),
               let d = try? JSONDecoder().decode(TopicDictionary.self, from: data) else { return .defaults }
-        return d
+        return d.sanitized()
     }
 
     public func save(_ d: TopicDictionary) throws {
