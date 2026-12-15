@@ -14,6 +14,13 @@ public struct PlannedMove: Identifiable, Sendable, Hashable {
 public struct MoveRecord: Codable, Sendable, Hashable {
     public let from: URL
     public let to: URL
+    /// File number of the moved item, so undo can tell it from a different file placed at `to` later.
+    public let fileNumber: UInt64?
+    public init(from: URL, to: URL, fileNumber: UInt64? = nil) {
+        self.from = from
+        self.to = to
+        self.fileNumber = fileNumber
+    }
 }
 
 public struct MoveLog: Codable, Sendable, Equatable {
@@ -66,14 +73,26 @@ public struct Mover: @unchecked Sendable {
 
     public init(fileManager: FileManager = .default) { fm = fileManager }
 
-    public func execute(_ moves: [PlannedMove], into desktop: URL, progress: @Sendable (Int, Int) -> Void) -> MoveOutcome {
+    public func execute(_ moves: [PlannedMove], into desktop: URL, store: MoveLogStore? = nil, progress: @Sendable (Int, Int) -> Void) -> MoveOutcome {
         let included = moves.filter(\.isIncluded)
+        let startDate = Date()
         var records: [MoveRecord] = [], created: [URL] = [], failures: [MoveFailure] = []
         var folders: [String: URL] = [:]
+        func log() -> MoveLog { MoveLog(records: records, createdFolders: created, date: startDate) }
+        // The undo log must be on disk before (and while) files move; if it can't be saved, move nothing more.
+        func saveFailed() -> Bool { store != nil && (try? store?.save(log())) == nil }
+        if saveFailed() {
+            let fails = included.map { MoveFailure(url: $0.source, reason: "元に戻す記録を保存できませんでした") }
+            return MoveOutcome(log: log(), failures: fails)
+        }
         for (i, move) in included.enumerated() {
             defer { progress(i + 1, included.count) }
             do {
-                let name = move.genre.folderName
+                let name = Self.sanitized(move.genre.folderName)
+                guard !name.isEmpty, !name.hasPrefix(".") else {
+                    failures.append(MoveFailure(url: move.source, reason: "フォルダ名が使えません: \(move.genre.folderName)"))
+                    continue
+                }
                 let folder: URL
                 if let known = folders[name] {
                     folder = known
@@ -87,16 +106,26 @@ public struct Mover: @unchecked Sendable {
                         try fm.createDirectory(at: folder, withIntermediateDirectories: false)
                         created.append(folder)
                     }
+                    guard folder.deletingLastPathComponent().standardizedFileURL == desktop.standardizedFileURL else {
+                        throw CocoaError(.fileWriteInvalidFileName)
+                    }
                     folders[name] = folder
                 }
                 let dest = uniqueDestination(for: move.source.lastPathComponent, in: folder)
                 try fm.moveItem(at: move.source, to: dest)
-                records.append(MoveRecord(from: move.source, to: dest))
+                let number = (try? fm.attributesOfItem(atPath: dest.path)[.systemFileNumber] as? UInt64) ?? nil
+                records.append(MoveRecord(from: move.source, to: dest, fileNumber: number))
+                if saveFailed() {
+                    for rest in included[(i + 1)...] {
+                        failures.append(MoveFailure(url: rest.source, reason: "元に戻す記録を保存できませんでした"))
+                    }
+                    break
+                }
             } catch {
                 failures.append(MoveFailure(url: move.source, reason: error.localizedDescription))
             }
         }
-        return MoveOutcome(log: MoveLog(records: records, createdFolders: created, date: Date()), failures: failures)
+        return MoveOutcome(log: log(), failures: failures)
     }
 
     public func undo(_ log: MoveLog, progress: @Sendable (Int, Int) -> Void) -> UndoOutcome {
@@ -109,6 +138,11 @@ public struct Mover: @unchecked Sendable {
                 skipped.append(MoveFailure(url: r.to, reason: "移動後に見つかりません"))
                 continue
             }
+            if let expected = r.fileNumber,
+               (try? fm.attributesOfItem(atPath: r.to.path)[.systemFileNumber] as? UInt64) != expected {
+                skipped.append(MoveFailure(url: r.to, reason: "別のファイルに置き換わっています"))
+                continue
+            }
             do {
                 try fm.moveItem(at: r.to, to: uniqueDestination(for: r.from.lastPathComponent, in: r.from.deletingLastPathComponent()))
                 restored += 1
@@ -118,6 +152,12 @@ public struct Mover: @unchecked Sendable {
         }
         for folder in log.createdFolders { removeIfEmpty(folder) }
         return UndoOutcome(restored: restored, skipped: skipped)
+    }
+
+    /// Folder names come from user-typed topics: keep them a single, visible path component.
+    private static func sanitized(_ name: String) -> String {
+        name.replacingOccurrences(of: "/", with: "／").replacingOccurrences(of: ":", with: "：")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     private func removeIfEmpty(_ folder: URL) {

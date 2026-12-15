@@ -17,11 +17,12 @@ public struct MoveLogStore: Sendable {
         try enc.encode(log).write(to: file, options: .atomic)
     }
 
-    public func load() -> MoveLog? {
-        guard let data = try? Data(contentsOf: file) else { return nil }
+    /// nil when no log exists; throws when one exists but can't be read.
+    public func load() throws -> MoveLog? {
+        guard FileManager.default.fileExists(atPath: file.path) else { return nil }
         let dec = JSONDecoder()
         dec.dateDecodingStrategy = .iso8601
-        return try? dec.decode(MoveLog.self, from: data)
+        return try dec.decode(MoveLog.self, from: Data(contentsOf: file))
     }
 
     public func clear() {

@@ -131,8 +131,63 @@ import Testing
         let log = MoveLog(records: [MoveRecord(from: URL(fileURLWithPath: "/a/b.png"), to: URL(fileURLWithPath: "/a/画像/b.png"))],
                           createdFolders: [URL(fileURLWithPath: "/a/画像")], date: Date(timeIntervalSince1970: 1_700_000_000))
         try store.save(log)
-        #expect(store.load() == log)
+        #expect(try store.load() == log)
         store.clear()
-        #expect(store.load() == nil)
+        #expect(try store.load() == nil)
+    }
+
+    @Test func corruptLogThrows() throws {
+        let d = try makeDesktop()
+        try touch("last-run.json", in: d, "{not json")
+        #expect(throws: (any Error).self) { try MoveLogStore(directory: d).load() }
+    }
+
+    @Test func unsafeFolderNamesAreRejectedOrContained() throws {
+        let root = try makeDesktop()
+        let d = root.appendingPathComponent("Desktop")
+        try FileManager.default.createDirectory(at: d, withIntermediateDirectories: true)
+        var srcs: [URL] = []
+        let names = ["..", "../x", ".x", "", " . ", "a/b"]
+        for (i, n) in names.enumerated() { srcs.append(try touch("f\(i).txt", in: d)); _ = n }
+        let moves = zip(srcs, names).map { PlannedMove(source: $0, genre: .topic($1)) }
+        let out = Mover().execute(moves, into: d) { _, _ in }
+        #expect(out.failures.count == 5)
+        #expect(out.log.records.count == 1)
+        #expect(exists(d.appendingPathComponent("a／b/f5.txt")))
+        for s in srcs.dropLast() { #expect(exists(s)) }
+        #expect(try FileManager.default.contentsOfDirectory(atPath: root.path) == ["Desktop"])
+    }
+
+    @Test func undoSkipsReplacedFile() throws {
+        let d = try makeDesktop()
+        let a = try touch("a.png", in: d, "orig")
+        let m = Mover()
+        let out = m.execute([PlannedMove(source: a, genre: .image)], into: d) { _, _ in }
+        let to = out.log.records[0].to
+        try FileManager.default.removeItem(at: to)
+        try touch("画像/a.png", in: d, "stranger")
+        let u = m.undo(out.log) { _, _ in }
+        #expect(u.restored == 0 && u.skipped.count == 1)
+        #expect(try String(contentsOf: to, encoding: .utf8) == "stranger")
+        #expect(!exists(a))
+    }
+
+    @Test func unwritableStoreMovesNothing() throws {
+        let d = try makeDesktop()
+        let a = try touch("a.png", in: d), b = try touch("b.png", in: d)
+        let blocker = try touch("blocker", in: d)
+        let store = MoveLogStore(directory: blocker.appendingPathComponent("sub"))
+        let out = Mover().execute([PlannedMove(source: a, genre: .image), PlannedMove(source: b, genre: .image)], into: d, store: store) { _, _ in }
+        #expect(out.failures.count == 2 && out.log.records.isEmpty)
+        #expect(exists(a) && exists(b))
+        #expect(!exists(d.appendingPathComponent("画像")))
+    }
+
+    @Test func storeHoldsLogAfterExecute() throws {
+        let d = try makeDesktop()
+        let a = try touch("a.png", in: d)
+        let store = MoveLogStore(directory: d.appendingPathComponent("log"))
+        let out = Mover().execute([PlannedMove(source: a, genre: .image)], into: d, store: store) { _, _ in }
+        #expect(try store.load()?.records == out.log.records) // ISO-8601 drops sub-second date precision
     }
 }
