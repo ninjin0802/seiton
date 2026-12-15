@@ -79,6 +79,22 @@ AI が作ったファイルも、置きっぱなしのスクショも、名前�
 
 ## 🚀 インストール
 
+1. [**Releases**](https://github.com/ninjin0802/seiton/releases/latest) から `Seiton-x.y.z.dmg` をダウンロード
+2. 開いた画面で **Seiton を Applications フォルダへドラッグ**
+3. アプリケーションフォルダから Seiton を開く
+4. 「デスクトップへのアクセス」を聞かれたら **許可**
+
+> [!IMPORTANT]
+> Seiton は Apple の公証を受けていない個人用アプリなので、初回は「開けません」と止められます。そのときは
+> **システム設定 → プライバシーとセキュリティ** を開き、下の方にある「Seiton」の **「このまま開く」** を押してください（初回だけです）。
+>
+> ターミナルを使う場合は、これ 1 行でも大丈夫です：
+> ```sh
+> xattr -dr com.apple.quarantine /Applications/Seiton.app
+> ```
+
+### ソースからビルドする
+
 Xcode は不要です（Command Line Tools だけでビルドできます）。
 
 ```sh
@@ -86,10 +102,7 @@ git clone https://github.com/ninjin0802/seiton.git
 cd seiton
 bash scripts/bundle.sh                 # build/Seiton.app を作る
 cp -R build/Seiton.app /Applications/  # アプリケーションフォルダへ
-open /Applications/Seiton.app
 ```
-
-初回は「デスクトップへのアクセス」を求めるダイアログが出るので、許可してください。
 
 ## 🛠 開発
 
@@ -104,10 +117,18 @@ SEITON_DESKTOP=/path/to/folder swift run Seiton   # 本物のデスクトップ�
 | `Sources/SeitonCore/` | 判定・移動・元に戻すのロジック（UI なし、テストあり） |
 | `Sources/Seiton/` | SwiftUI の画面 |
 | `Tests/SeitonCoreTests/` | Swift Testing のテスト |
-| `scripts/` | `.app` の組み立てとアイコン生成 |
+| `scripts/` | `.app` の組み立て・アイコン生成・配布用 DMG の作成 |
 | `docs/superpowers/` | 仕様書と実装計画 |
 
 設定と「元に戻す」の記録は `~/Library/Application Support/Seiton/` に保存されます。
+
+### リリースの出し方
+
+```sh
+# Resources/Info.plist の CFBundleShortVersionString / CFBundleVersion を上げてから
+bash scripts/make-dmg.sh                                   # build/Seiton-<version>.dmg
+gh release create v<version> build/Seiton-<version>.dmg --title "Seiton <version>" --generate-notes
+```
 
 ## 🙏 クレジット
 
