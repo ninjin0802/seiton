@@ -12,6 +12,7 @@ AI が作ったファイルも、置きっぱなしのスクショも、名前�
 ![Swift 6](https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white)
 ![SwiftUI](https://img.shields.io/badge/UI-SwiftUI-0A84FF)
 ![No AI](https://img.shields.io/badge/AI-%E4%BD%BF%E3%82%8F%E3%81%AA%E3%81%84-34C759)
+![License: MIT](https://img.shields.io/badge/License-MIT-yellow)
 ![Offline](https://img.shields.io/badge/%E9%80%9A%E4%BF%A1-%E3%81%97%E3%81%AA%E3%81%84-8E8E93)
 
 <br>
@@ -129,6 +130,10 @@ SEITON_DESKTOP=/path/to/folder swift run Seiton   # 本物のデスクトップ�
 bash scripts/make-dmg.sh                                   # build/Seiton-<version>.dmg
 gh release create v<version> build/Seiton-<version>.dmg --title "Seiton <version>" --generate-notes
 ```
+
+## 📄 ライセンス
+
+[MIT](LICENSE) — 自由に使って、改造して、配ってください。
 
 ## 🙏 クレジット
 
