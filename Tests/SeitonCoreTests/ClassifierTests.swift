@@ -77,6 +77,14 @@ private func facts(_ name: String, screen: Bool = false, local: Bool = true) -> 
         for (n, g) in table { #expect(await c.classify(facts(n)) == g, "\(n)") }
     }
 
+    @Test func htmlIsDocumentClassifiedByTitleAndText() async {
+        let (c, e) = make(["page.html": "定例会議の議事録"])
+        #expect(await c.classify(facts("report.html")) == .topic("報告書"))
+        #expect(await c.classify(facts("page.html")) == .topic("議事録"))
+        #expect(await c.classify(facts("index.htm")) == .document)
+        #expect(await e.asked.names.contains("page.html"))
+    }
+
     @Test func customTopic() async {
         var d = TopicDictionary.defaults
         d.topics.append(Topic(name: "Seiton企画", words: ["seiton"]))

@@ -18,6 +18,8 @@ public struct SystemTextExtractor: TextExtracting {
             result = await withCheckedContinuation { done in
                 DispatchQueue.global(qos: .userInitiated).async { done.resume(returning: ocrText(url)) }
             }
+        } else if type.conforms(to: .html) {
+            result = plainText(url).map(Self.stripMarkup)
         } else if type.conforms(to: .text) {
             result = plainText(url)
         } else {
@@ -30,6 +32,13 @@ public struct SystemTextExtractor: TextExtracting {
     private func pdfText(_ url: URL) -> String? {
         guard let doc = PDFDocument(url: url) else { return nil }
         return (0..<min(3, doc.pageCount)).compactMap { doc.page(at: $0)?.string }.joined(separator: "\n")
+    }
+
+    /// Keeps the page's visible text (title and body) so class names or script words can't match the dictionary.
+    static func stripMarkup(_ html: String) -> String {
+        html.replacingOccurrences(of: "<(script|style)[^>]*>[\\s\\S]*?</\\1>", with: " ",
+                                  options: [.regularExpression, .caseInsensitive])
+            .replacingOccurrences(of: "<[^>]*>", with: " ", options: .regularExpression)
     }
 
     private func plainText(_ url: URL) -> String? {

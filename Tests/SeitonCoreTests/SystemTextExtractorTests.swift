@@ -20,6 +20,17 @@ import UniformTypeIdentifiers
         #expect(t?.contains("請求書") == true)
     }
 
+    @Test func readsHTMLTextWithoutMarkup() async throws {
+        let u = try tmp("a.html")
+        try """
+        <html><head><title>A社 見積書</title><style>.invoice { color: red }</style>
+        <script>const report = 1</script></head><body><p class="contract">本文です</p></body></html>
+        """.write(to: u, atomically: true, encoding: .utf8)
+        let t = await ex.text(of: u, type: .html) ?? ""
+        #expect(t.contains("見積書") && t.contains("本文です"))
+        #expect(!t.contains("invoice") && !t.contains("report") && !t.contains("contract") && !t.contains("<"))
+    }
+
     @Test func readsPDF() async throws {
         let u = try tmp("a.pdf")
         var box = CGRect(x: 0, y: 0, width: 400, height: 200)

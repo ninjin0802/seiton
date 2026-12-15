@@ -20,7 +20,7 @@ public struct Classifier: Sendable {
         if let t = dictionary.match(name, allowEnglish: !code) { return .topic(t) }
         if facts.isScreenCapture { return .screenshot }
         if facts.isLocallyAvailable, !code, let type = facts.type,
-           type.conforms(to: .pdf) || type.conforms(to: .image) || type.conforms(to: .plainText),
+           type.conforms(to: .pdf) || type.conforms(to: .image) || type.conforms(to: .plainText) || type.conforms(to: .html),
            !type.conforms(to: .json), !type.conforms(to: .commaSeparatedText),
            let text = await extractor.text(of: facts.url, type: type),
            let t = dictionary.match(NameNormalizer.normalize(text)) {
@@ -34,7 +34,7 @@ public struct Classifier: Sendable {
     public static func isCode(_ f: FileFacts) -> Bool {
         f.type?.conforms(to: .sourceCode) == true
             || ["py", "ts", "tsx", "js", "jsx", "rs", "swift", "go", "rb", "java", "kt", "c", "h", "cpp", "m",
-                "sh", "json", "yaml", "yml", "toml", "html", "css", "sql"].contains(ext(f))
+                "sh", "json", "yaml", "yml", "toml", "css", "sql"].contains(ext(f))
     }
 
     public static func typeGenre(_ f: FileFacts) -> Genre {
