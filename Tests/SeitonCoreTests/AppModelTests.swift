@@ -47,6 +47,17 @@ private struct Env {
         #expect(e.model.moves.first?.genre == .topic("議題"))
     }
 
+    @Test func reviewKeepsTopicRemovedFromDictionary() async throws {
+        let e = try Env(["報告書_12月.docx"])
+        await e.model.startScan()
+        var d = e.model.dictionary
+        d.topics.removeAll { $0.name == "報告書" }
+        e.model.updateDictionary(d)
+        #expect(e.model.genresInReview.contains(.topic("報告書")))
+        #expect(e.model.availableGenres.contains(.topic("報告書")))
+        #expect(e.model.count(of: .topic("報告書")) == 1)
+    }
+
     @Test func emptyDesktopReturnsToIdle() async throws {
         let e = try Env([])
         await e.model.startScan()

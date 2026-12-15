@@ -103,7 +103,7 @@ struct DictionarySettingsView: View {
                     .buttonStyle(.borderless)
                     .foregroundStyle(.secondary)
                     .help("テーマを削除")
-                    .accessibilityLabel("\(topic.name) を削除")
+                    .accessibilityLabel(topic.name.isEmpty ? "新しいテーマを削除" : "\(topic.name) を削除")
             }
             FlowLayout(spacing: 6) {
                 ForEach(topic.words, id: \.self) { word in tag(word, topic: topic, color: genre.color) }
@@ -118,6 +118,9 @@ struct DictionarySettingsView: View {
             .padding(.leading, 40)
             if topic.name.trimmingCharacters(in: .whitespacesAndNewlines).hasPrefix(".") {
                 hint("「.」で始まる名前は使えません", icon: "warning-circle", color: .orange)
+            }
+            if !Self.isValidName(topic.name), let saved = model.dictionary.topics.first(where: { $0.id == topic.id }) {
+                hint("保存済みの名前「\(saved.name)」のままです", icon: nil, color: .secondary)
             } else if !Self.isComplete(topic) {
                 hint(topic.name.trimmingCharacters(in: .whitespaces).isEmpty
                      ? "名前を入力すると保存されます" : "単語を追加すると保存されます",
@@ -130,13 +133,16 @@ struct DictionarySettingsView: View {
     private func tag(_ word: String, topic: Topic, color: Color) -> some View {
         HStack(spacing: 4) {
             Text(word).font(.callout)
-            Button { removeWord(word, from: topic.id) } label: { Icon("trash", size: 10) }
-                .buttonStyle(.plain)
-                .help("単語を削除")
-                .accessibilityLabel("\(word) を削除")
+            // The last word can't be removed: a wordless theme is dropped from disk (delete the theme instead).
+            if topic.words.count > 1 {
+                Button { removeWord(word, from: topic.id) } label: { Icon("trash", size: 10) }
+                    .buttonStyle(.plain)
+                    .help("単語を削除")
+                    .accessibilityLabel("\(word) を削除")
+            }
         }
         .foregroundStyle(color)
-        .padding(.leading, 8).padding(.trailing, 6).padding(.vertical, 3)
+        .padding(.leading, 8).padding(.trailing, topic.words.count > 1 ? 6 : 8).padding(.vertical, 3)
         .background(color.opacity(0.15), in: Capsule())
     }
 

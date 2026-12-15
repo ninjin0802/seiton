@@ -56,9 +56,16 @@ public final class AppModel {
 
     public func count(of genre: Genre) -> Int { moves.filter { $0.isIncluded && $0.genre == genre }.count }
 
+    /// Dictionary topics, then topics still in `moves` that the dictionary no longer has (edited mid-review).
+    private var topicGenres: [Genre] {
+        var out = dictionary.topics.map { Genre.topic($0.name) }
+        for m in moves { if case .topic = m.genre, !out.contains(m.genre) { out.append(m.genre) } }
+        return out
+    }
+
     public var genresInReview: [Genre] {
         let present = Set(moves.map(\.genre))
-        let topics = dictionary.topics.map { Genre.topic($0.name) }.filter(present.contains)
+        let topics = topicGenres.filter(present.contains)
         let groups = present.compactMap { g -> String? in if case .group(let n) = g { n } else { nil } }
             .sorted().map { Genre.group($0) }
         return (topics + groups + [.screenshot] + Genre.typeGenres).filter(present.contains)
@@ -66,7 +73,7 @@ public final class AppModel {
 
     public var availableGenres: [Genre] {
         let groups = Set(moves.compactMap { m -> String? in if case .group(let n) = m.genre { n } else { nil } })
-        return dictionary.topics.map { Genre.topic($0.name) } + groups.sorted().map { Genre.group($0) }
+        return topicGenres + groups.sorted().map { Genre.group($0) }
             + [.screenshot] + Genre.typeGenres
     }
 
