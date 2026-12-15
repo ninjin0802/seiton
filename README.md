@@ -109,6 +109,13 @@ bash scripts/bundle.sh                 # build/Seiton.app を作る
 cp -R build/Seiton.app /Applications/  # アプリケーションフォルダへ
 ```
 
+### アンインストール
+
+普通のアプリと同じです。**アプリケーションフォルダの Seiton をゴミ箱に入れる**だけ。
+
+- 整頓を戻したいときは、消す**前に**アプリの「元に戻す」を押してください。整頓したフォルダとファイルは、アプリを消してもデスクトップにそのまま残ります。
+- 辞書の設定もすっきり消したいときは、Finder で **⌘⇧G** → `~/Library/Application Support/Seiton` をゴミ箱へ（任意）。
+
 ## 🛠 開発
 
 ```sh
