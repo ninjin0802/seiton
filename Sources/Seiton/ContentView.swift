@@ -10,10 +10,25 @@ struct ContentView: View {
         NavigationSplitView {
             sidebar.navigationSplitViewColumnWidth(min: 170, ideal: 190, max: 260)
         } detail: {
-            detail.animation(.smooth, value: model.phase)
+            detail.animation(.smooth, value: phaseKind)
         }
         .navigationTitle("Seiton")
-        .onChange(of: model.phase) { filterState.wrappedValue = nil }
+        .onChange(of: phaseKind) { filterState.wrappedValue = nil }
+        .onChange(of: model.genresInReview) { _, present in
+            if let f = filter, !present.contains(f) { filterState.wrappedValue = nil }
+        }
+    }
+
+    // Animate screen changes only; progress ticks must not re-run the transition (it disturbs the spinner).
+    private var phaseKind: Int {
+        switch model.phase {
+        case .idle: 0
+        case .scanning: 1
+        case .review: 2
+        case .moving: 3
+        case .finished: 4
+        case .undone: 5
+        }
     }
 
     private enum Item: Hashable { case desktop, all, genre(Genre) }

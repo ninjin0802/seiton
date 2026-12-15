@@ -13,7 +13,11 @@ public struct SystemTextExtractor: TextExtracting {
         if type.conforms(to: .pdf) {
             result = pdfText(url)
         } else if type.conforms(to: .image) {
-            result = ocrText(url)
+            // Vision OCR blocks on work that needs a cooperative thread; running it on every cooperative
+            // thread at once deadlocks the scan, so it runs on a regular dispatch thread instead.
+            result = await withCheckedContinuation { done in
+                DispatchQueue.global(qos: .userInitiated).async { done.resume(returning: ocrText(url)) }
+            }
         } else if type.conforms(to: .text) {
             result = plainText(url)
         } else {

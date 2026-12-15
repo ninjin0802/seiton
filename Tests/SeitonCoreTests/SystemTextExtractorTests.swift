@@ -50,6 +50,26 @@ import UniformTypeIdentifiers
         #expect(t?.uppercased().contains("RECEIPT") == true)
     }
 
+    // Regression: one synchronous OCR per cooperative thread deadlocked inside Vision/TextRecognition.
+    @Test(.timeLimit(.minutes(1))) func concurrentOCRDoesNotDeadlock() async throws {
+        let src = try tmp("r.png")
+        let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 1200, pixelsHigh: 400, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
+        NSColor.white.setFill()
+        NSRect(x: 0, y: 0, width: 1200, height: 400).fill()
+        NSAttributedString(string: "RECEIPT", attributes: [.font: NSFont.boldSystemFont(ofSize: 96), .foregroundColor: NSColor.black]).draw(at: CGPoint(x: 100, y: 150))
+        NSGraphicsContext.restoreGraphicsState()
+        try rep.representation(using: .png, properties: [:])!.write(to: src)
+        let ex = ex
+        let n = ProcessInfo.processInfo.activeProcessorCount + 2
+        let found = await withTaskGroup(of: Bool.self) { g in
+            for _ in 0..<n { g.addTask { await ex.text(of: src, type: .png)?.uppercased().contains("RECEIPT") == true } }
+            return await g.reduce(0) { $0 + ($1 ? 1 : 0) }
+        }
+        #expect(found == n)
+    }
+
     @Test func corruptPDFReturnsNil() async throws {
         let u = try tmp("bad.pdf")
         try Data((0..<256).map { _ in UInt8.random(in: 0...255) }).write(to: u)

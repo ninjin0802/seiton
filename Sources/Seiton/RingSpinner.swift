@@ -14,6 +14,7 @@ struct RingSpinner: View {
             let turns = context.date.timeIntervalSinceReferenceDate / 0.75
             Icon("spinner-ring", size: size)
                 .rotationEffect(.degrees((turns - turns.rounded(.down)) * 360))
+                .transaction { $0.animation = nil }  // ignore animations inherited from the parent
         }
         .accessibilityLabel("処理中")
     }

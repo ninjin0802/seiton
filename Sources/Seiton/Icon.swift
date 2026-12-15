@@ -30,7 +30,10 @@ struct Icon: View {
     @MainActor private static func image(named name: String) -> NSImage {
         if let cached = cache[name] { return cached }
         let url = resources.url(forResource: name, withExtension: "svg", subdirectory: "Icons")
-        let image = url.flatMap(NSImage.init(contentsOf:)) ?? NSImage()
+        guard let image = url.flatMap(NSImage.init(contentsOf:)) else {
+            NSLog("Seiton: icon %@ failed to load from %@", name, resources.bundlePath)
+            return NSImage()
+        }
         image.isTemplate = true
         image.size = NSSize(width: 16, height: 16)  // SVG viewBox is 256; menus draw at intrinsic size
         cache[name] = image
