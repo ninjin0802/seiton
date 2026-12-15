@@ -125,9 +125,13 @@ private struct Env {
         await e.model.startScan() // nothing left on desktop except folders -> idle
         try Data("x".utf8).write(to: e.desktop.appendingPathComponent("b.png"))
         await e.model.startScan()
-        async let m: Void = e.model.confirmMove()
-        async let u: Void = e.model.undoLast()
-        _ = await (m, u)
+        let model = e.model
+        let move = Task { await model.confirmMove() }
+        func isMoving() -> Bool { if case .moving = model.phase { true } else { false } }
+        for _ in 0..<100_000 where !isMoving() { await Task.yield() }
+        #expect(isMoving())
+        await model.undoLast()
+        await move.value
         #expect(try MoveLogStore(directory: e.support).load()?.records.count == 1)
     }
 
